@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pega Movie Ticket Request System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- PEGA PLATFORM HEADER -->
+  <header class="pega-header">
+    <div class="pega-brand">
+      <span class="pega-logo">PEGA</span>
+      <span class="pega-app-title">Movie Ticket Booking App | Infinity 24.1</span>
+    </div>
+    <div class="pega-nav-tabs">
+      <button class="nav-tab active" onclick="switchTab('user-portal')">💻 User Portal (Case Execution)</button>
+      <button class="nav-tab" onclick="switchTab('work-queues')">📥 Work Queues (<span id="wq-count">0</span>)</button>
+      <button class="nav-tab" onclick="switchTab('correspondence')">📨 Customer Correspondence (<span id="corr-count">0</span>)</button>
+      <button class="nav-tab" onclick="switchTab('sla-dashboard')">⏱️ SLA Monitor</button>
+      <button class="nav-tab" onclick="switchTab('dev-studio')">🛠️ DevStudio (Pega Rules & Data)</button>
+    </div>
+    <div class="pega-actions">
+      <button class="btn btn-secondary btn-sm" onclick="resetSystem()">🔄 Reset Pega System</button>
+    </div>
+  </header>
+
+  <main class="pega-container">
+
+    <!-- USER PORTAL / CASE EXECUTION VIEW -->
+    <section id="tab-user-portal" class="tab-content active">
+      <div class="portal-grid">
+        
+        <!-- CASE CREATION & WORKLIST PANEL -->
+        <div class="sidebar-panel">
+          <div class="card">
+            <div class="card-header flex-between">
+              <h3>🎬 Create New Request</h3>
+              <span class="badge badge-info">US-001</span>
+            </div>
+            <div class="card-body">
+              <form id="create-case-form" onsubmit="handleCreateCase(event)">
+                <div class="form-group">
+                  <label for="movieName">Movie Name <span class="req">*</span></label>
+                  <select id="movieName" class="form-control" onchange="onMovieSelect()" required>
+                    <option value="">-- Select Movie --</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="showDate">Show Date <span class="req">*</span></label>
+                  <select id="showDate" class="form-control" onchange="onDateSelect()" required disabled>
+                    <option value="">-- Select Date --</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="showTime">Show Time <span class="req">*</span></label>
+                  <select id="showTime" class="form-control" required disabled>
+                    <option value="">-- Select Time --</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="numberOfTickets">Number of Tickets <span class="req">*</span></label>
+                  <input type="number" id="numberOfTickets" class="form-control" min="1" placeholder="Enter Number" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Submit Booking Request</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- CASE WORKLIST -->
+          <div class="card margin-top">
+            <div class="card-header flex-between">
+              <h3>📂 Active Cases Worklist</h3>
+              <button class="btn btn-sm btn-outline" onclick="loadCases()">Refresh</button>
+            </div>
+            <div class="card-body p-0">
+              <div id="cases-list" class="cases-list">
+                <!-- Cases dynamically populated -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MAIN CASE EXECUTION STAGE VIEW -->
+        <div class="main-panel">
+          <div id="active-case-view" class="card">
+            <div class="card-header bg-pega flex-between">
+              <div>
+                <span id="case-title-id" class="case-id-badge">No Case Selected</span>
+                <span id="case-title-name" class="case-type-title">Select a case or create one</span>
+              </div>
+              <div id="case-header-badges">
+                <!-- SLA & Urgency badges -->
+              </div>
+            </div>
+
+            <div class="card-body">
+              <!-- STAGE CHEVRON PROGRESS BAR -->
+              <div id="stage-chevrons" class="stage-bar">
+                <div class="stage-step" id="stage-capture">
+                  <span class="stage-num">1</span>
+                  <span class="stage-name">Capture Booking Request</span>
+                </div>
+                <div class="stage-step" id="stage-availability">
+                  <span class="stage-num">2</span>
+                  <span class="stage-name">Availability</span>
+                </div>
+                <div class="stage-step" id="stage-approval">
+                  <span class="stage-num">3</span>
+                  <span class="stage-name">Approval</span>
+                </div>
+                <div class="stage-step" id="stage-execution">
+                  <span class="stage-num">4</span>
+                  <span class="stage-name">Booking Execution</span>
+                </div>
+                <div class="stage-step" id="stage-resolved">
+                  <span class="stage-num">5</span>
+                  <span class="stage-name">Resolved</span>
+                </div>
+              </div>
+
+              <!-- DYNAMIC STAGE STEP FORM CONTENT -->
+              <div id="stage-content" class="stage-content-area">
+                <div class="empty-state">
+                  <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64' fill='%2394a3b8' viewBox='0 0 16 16'><path d='M14 4.5V14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2h5.5L14 4.5zm-3 0A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4.5h-2z'/></svg>" alt="Select case">
+                  <h4>No Active Case Selected</h4>
+                  <p>Create a new Movie Ticket Request using the panel on the left, or select an existing case from the worklist.</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- WORK QUEUES VIEW (US-010) -->
+    <section id="tab-work-queues" class="tab-content">
+      <div class="card">
+        <div class="card-header bg-pega flex-between">
+          <div>
+            <h3>📥 Pega Work Queues Routing (US-010)</h3>
+            <p class="subtitle">Automatic routing based on Show Type (Premium vs Standard)</p>
+          </div>
+          <button class="btn btn-sm btn-light" onclick="loadWorkQueues()">Refresh Queues</button>
+        </div>
+        <div class="card-body">
+          <div class="queue-grid">
+            <!-- PREMIUM QUEUE -->
+            <div class="queue-card border-premium">
+              <div class="queue-header bg-premium">
+                <h4>👑 PremiumShowQueue</h4>
+                <span class="badge badge-gold" id="premium-count">0 Cases</span>
+              </div>
+              <div class="queue-body" id="premium-queue-list">
+                <!-- Cases in PremiumShowQueue -->
+              </div>
+            </div>
+
+            <!-- STANDARD QUEUE -->
+            <div class="queue-card border-standard">
+              <div class="queue-header bg-standard">
+                <h4>🎟️ StandardShowQueue</h4>
+                <span class="badge badge-blue" id="standard-count">0 Cases</span>
+              </div>
+              <div class="queue-body" id="standard-queue-list">
+                <!-- Cases in StandardShowQueue -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CORRESPONDENCE VIEW (US-008) -->
+    <section id="tab-correspondence" class="tab-content">
+      <div class="card">
+        <div class="card-header bg-pega flex-between">
+          <div>
+            <h3>📨 Customer Correspondence Notifications (US-008)</h3>
+            <p class="subtitle">Correspondence triggered automatically upon successful case resolution</p>
+          </div>
+          <button class="btn btn-sm btn-light" onclick="loadCorrespondence()">Refresh Inbox</button>
+        </div>
+        <div class="card-body">
+          <div id="correspondence-container" class="correspondence-grid">
+            <!-- Correspondence items -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLA DASHBOARD (US-009) -->
+    <section id="tab-sla-dashboard" class="tab-content">
+      <div class="card">
+        <div class="card-header bg-pega flex-between">
+          <div>
+            <h3>⏱️ SLA & Escalation Monitor (US-009)</h3>
+            <p class="subtitle">Goal: 1 Day | Deadline: 2 Days | Dynamic Case Urgency Calculation</p>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="sla-rules-info">
+            <div class="sla-box">
+              <div class="sla-icon">🏁</div>
+              <div>
+                <strong>Goal (1 Day)</strong>
+                <p>When 1 day is missed: Flag as approaching deadline (+10 Urgency).</p>
+              </div>
+            </div>
+            <div class="sla-box">
+              <div class="sla-icon">⚠️</div>
+              <div>
+                <strong>Deadline (2 Days)</strong>
+                <p>When 2 days are missed: Automatically increase priority (+20 Urgency).</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive margin-top">
+            <table class="pega-table">
+              <thead>
+                <tr>
+                  <th>Case ID</th>
+                  <th>Movie Name</th>
+                  <th>Stage</th>
+                  <th>Status</th>
+                  <th>Simulated Age</th>
+                  <th>Urgency</th>
+                  <th>SLA Goal & Deadline Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sla-table-body">
+                <!-- SLA Table Data -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVSTUDIO / PEGA RULES & DATA OBJECTS EXPLORER (US-005) -->
+    <section id="tab-dev-studio" class="tab-content">
+      <div class="card">
+        <div class="card-header bg-pega">
+          <h3>🛠️ Pega DevStudio - Rule & Data Structure Inspector</h3>
+          <p class="subtitle">Inspect reusable Data Objects, Case Rules, Routing Tables, and SLAs</p>
+        </div>
+        <div class="card-body">
+          <div class="devstudio-tabs">
+            <button class="subtab-btn active" onclick="switchDevSubTab('dev-data')">📊 Data Objects (Movie & Show)</button>
+            <button class="subtab-btn" onclick="switchDevSubTab('dev-routing')">🔀 Decision Rule: Show Type Routing</button>
+            <button class="subtab-btn" onclick="switchDevSubTab('dev-sla')">⏱️ Case SLA Specification</button>
+            <button class="subtab-btn" onclick="switchDevSubTab('dev-corr')">📧 Correspondence Rule Template</button>
+          </div>
+
+          <!-- DEV DATA OBJECTS -->
+          <div id="dev-sub-data" class="devsub-content active">
+            <div class="dev-grid">
+              <div class="code-box">
+                <h4>🎬 Data Object: Movie (US-005)</h4>
+                <p class="text-sm text-gray">Properties: Movie Name, Genre</p>
+                <div id="dev-movies-json" class="json-viewer"></div>
+              </div>
+              <div class="code-box">
+                <h4>🎟️ Data Object: Show (US-005)</h4>
+                <p class="text-sm text-gray">Properties: Movie (ref), Show Date, Show Time, Seat Capacity, Available Seats, Ticket Price, Show Type</p>
+                <div id="dev-shows-json" class="json-viewer"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DEV ROUTING RULE -->
+          <div id="dev-sub-routing" class="devsub-content">
+            <div class="code-box">
+              <h4>🔀 Routing Decision Table / When Rule (US-010)</h4>
+              <p>Routing Logic applied in <strong>Booking Execution</strong> stage:</p>
+              <pre class="pega-code">IF Show Type == "Premium"
+   THEN Route to WorkQueue: PremiumShowQueue
+ELSE IF Show Type == "Standard"
+   THEN Route to WorkQueue: StandardShowQueue</pre>
+            </div>
+          </div>
+
+          <!-- DEV SLA SPEC -->
+          <div id="dev-sub-sla" class="devsub-content">
+            <div class="code-box">
+              <h4>⏱️ Case SLA Rule: MovieTicketRequestSLA (US-009)</h4>
+              <pre class="pega-code">Service Level Agreement: MovieTicketRequestSLA
+Applied to: Movie Ticket Request Case Type
+
+Goal:
+- Limit: 1 Day
+- Action: Flag as approaching deadline
+- Urgency Increase: +10
+
+Deadline:
+- Limit: 2 Days
+- Action: Increase case priority automatically
+- Urgency Increase: +20</pre>
+            </div>
+          </div>
+
+          <!-- DEV CORRESPONDENCE -->
+          <div id="dev-sub-corr" class="devsub-content">
+            <div class="code-box">
+              <h4>📧 Correspondence Rule: BookingConfirmationNotification (US-008)</h4>
+              <pre class="pega-code">Rule Name: BookingConfirmationNotification
+Rule Type: Rule-Obj-Corr
+Recipient: Customer (.pyCustomerPersona)
+
+Template:
+------------------------------------------
+MOVIE TICKET BOOKING CONFIRMED
+------------------------------------------
+
+Case ID:
+{.pyID}
+
+Movie:
+{.MovieName}
+
+Show Date:
+{.ShowDate}
+
+Show Time:
+{.ShowTime}
+
+Seat Numbers:
+{.SeatNumbers}
+
+Total Cost:
+₹{.TotalCost}
+
+Your movie ticket booking has been successfully completed.
+------------------------------------------</pre>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

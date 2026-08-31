@@ -1,0 +1,14 @@
+{
+  "name": "pega-movie-ticket-booking",
+  "version": "1.0.0",
+  "description": "Pega Movie Ticket Request Application implementing US-001 through US-010",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/us_acceptance.test.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
